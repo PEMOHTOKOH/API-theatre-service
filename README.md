@@ -42,7 +42,7 @@ belongs to its hall and is available for that performance.
 }
 ~~~
 
-## API documentation
+## API documentation and tests
 
 With the development server running:
 
@@ -52,3 +52,12 @@ With the development server running:
 
 For reservation requests in Swagger UI, sign in on the browsable API first and
 open Swagger UI in the same browser at the same host.
+
+Run the tests from PowerShell:
+
+~~~powershell
+.\.venv\Scripts\python.exe manage.py test
+~~~
+
+GitHub Actions runs the tests and validates the OpenAPI schema on pushes and
+pull requests.
