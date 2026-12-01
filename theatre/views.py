@@ -1,3 +1,4 @@
+from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework import mixins, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -42,6 +43,13 @@ class PerformanceViewSet(viewsets.ReadOnlyModelViewSet):
     )
     serializer_class = PerformanceSerializer
 
+    @extend_schema(
+        description="Return hall dimensions and occupied seats. Rows and seats start at 1.",
+        responses={
+            200: PerformanceSeatsSerializer,
+            404: OpenApiResponse(description="Performance not found."),
+        },
+    )
     @action(detail=True, url_path="seats")
     def seats(self, request, pk=None):
         performance = self.get_object()
@@ -64,7 +72,33 @@ class ReservationViewSet(
     permission_classes = (permissions.IsAuthenticated,)
     serializer_class = ReservationSerializer
 
+    @extend_schema(
+        description=(
+            "Book one or more seats for the signed-in visitor. "
+            "The reservation is rejected if any seat is invalid or already booked."
+        ),
+        responses={
+            201: ReservationSerializer,
+            400: OpenApiResponse(description="Invalid, duplicate, or occupied seat."),
+            403: OpenApiResponse(description="Sign-in required or CSRF validation failed."),
+        },
+        examples=[
+            OpenApiExample(
+                "Book two seats",
+                value={"tickets": [
+                    {"performance": 1, "row": 2, "seat": 5},
+                    {"performance": 1, "row": 2, "seat": 6},
+                ]},
+                request_only=True,
+            ),
+        ],
+    )
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Reservation.objects.none()
         return (
             Reservation.objects.filter(user=self.request.user)
             .prefetch_related("tickets")

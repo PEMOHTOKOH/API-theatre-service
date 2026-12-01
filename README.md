@@ -41,3 +41,14 @@ belongs to its hall and is available for that performance.
   ]
 }
 ~~~
+
+## API documentation
+
+With the development server running:
+
+- [Swagger UI](http://127.0.0.1:8000/api/doc/swagger/)
+- [Redoc](http://127.0.0.1:8000/api/doc/redoc/)
+- [OpenAPI schema](http://127.0.0.1:8000/api/doc/)
+
+For reservation requests in Swagger UI, sign in on the browsable API first and
+open Swagger UI in the same browser at the same host.
