@@ -67,6 +67,7 @@ class ReservationViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     permission_classes = (permissions.IsAuthenticated,)
@@ -104,6 +105,17 @@ class ReservationViewSet(
             .prefetch_related("tickets")
             .order_by("-created_at", "-pk")
         )
+
+    @extend_schema(
+        description="Cancel your reservation and release all of its seats.",
+        responses={
+            204: OpenApiResponse(description="Reservation cancelled."),
+            403: OpenApiResponse(description="Sign-in required or CSRF validation failed."),
+            404: OpenApiResponse(description="Reservation not found for the signed-in visitor."),
+        },
+    )
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

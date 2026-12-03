@@ -29,6 +29,7 @@ halls, performances, and visitor accounts. Use **Log in** in the
 | GET | /api/theatre/reservations/ | List your reservations |
 | GET | /api/theatre/reservations/{id}/ | View your reservation |
 | POST | /api/theatre/reservations/ | Book one or more seats |
+| DELETE | /api/theatre/reservations/{id}/ | Cancel your booking and release its seats |
 
 Rows and seats start at 1. A reservation is saved only if every selected seat
 belongs to its hall and is available for that performance.
