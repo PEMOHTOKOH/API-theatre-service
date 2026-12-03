@@ -130,3 +130,21 @@ class TheatreAPITests(APITestCase):
         self.assertEqual([item["id"] for item in listing.data], [own.pk])
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_cancelling_own_reservation_releases_seats_for_another_visitor(self):
+        self.client.force_authenticate(self.visitor)
+        booking = self.reserve(self.ticket(1, 2))
+        self.assertEqual(booking.status_code, status.HTTP_201_CREATED)
+        url = reverse("theatre:reservation-detail", args=[booking.data["id"]])
+
+        self.client.force_authenticate(self.other_visitor)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Ticket.objects.filter(reservation_id=booking.data["id"]).exists())
+
+        self.client.force_authenticate(self.visitor)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Reservation.objects.filter(pk=booking.data["id"]).exists())
+        self.assertFalse(Ticket.objects.filter(reservation_id=booking.data["id"]).exists())
+
+        self.client.force_authenticate(self.other_visitor)
+        self.assertEqual(self.reserve(self.ticket(1, 2)).status_code, status.HTTP_201_CREATED)
