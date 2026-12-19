@@ -1,7 +1,8 @@
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Actor, Genre, Performance, Play, Reservation, TheatreHall, Ticket
+from theatre.models import Actor, Genre, Performance, Play, Reservation, TheatreHall, Ticket
 
 
 class ActorSerializer(serializers.ModelSerializer):
@@ -61,7 +62,12 @@ class TicketSerializer(SeatSerializer):
         fields = ("performance", "row", "seat")
 
     def validate(self, attrs):
-        hall = attrs["performance"].theatre_hall
+        performance = attrs["performance"]
+        if performance.show_time <= timezone.now():
+            raise serializers.ValidationError(
+                {"performance": "This performance has already taken place."}
+            )
+        hall = performance.theatre_hall
         errors = {}
         if attrs["row"] > hall.rows:
             errors["row"] = "This row does not exist in the theatre hall."

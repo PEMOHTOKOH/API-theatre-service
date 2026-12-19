@@ -21,11 +21,25 @@ git clone --branch develop https://github.com/PEMOHTOKOH/API-theatre-service.git
 Set-Location API-theatre-service
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py seed_demo
 .\.venv\Scripts\python.exe manage.py createsuperuser
 .\.venv\Scripts\python.exe manage.py runserver
 ~~~
+
+## Configuration
+
+Settings are read from environment variables. For local work, copy
+`.env.example` to `.env` (it is git-ignored) and edit the values:
+
+| Variable | Purpose |
+| --- | --- |
+| `SECRET_KEY` | Required. Django secret key. Use a unique random value outside local development. |
+| `DEBUG` | `True` or `False`. Defaults to `False` when not set. |
+| `ALLOWED_HOSTS` | Comma-separated host names, for example `localhost,127.0.0.1`. |
+
+Real environment variables take precedence over values in `.env`.
 
 ## Try a reservation
 
@@ -58,7 +72,9 @@ python -m venv .venv
 | DELETE | /api/theatre/reservations/{id}/ | Cancel your booking and release its seats |
 
 Rows and seats start at 1. A reservation is saved only if every selected seat
-belongs to its hall and is available for that performance.
+belongs to its hall, is available for that performance, and the performance has
+not taken place yet. Simultaneous requests for the same seat are safe: the
+database enforces uniqueness, so only one of them succeeds.
 
 ~~~json
 {

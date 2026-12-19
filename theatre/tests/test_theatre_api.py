@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +19,7 @@ class TheatreAPITests(APITestCase):
         cls.play.genres.add(cls.genre)
         cls.hall = TheatreHall.objects.create(name="Main", rows=3, seats_in_row=6)
         cls.performance = Performance.objects.create(
-            play=cls.play, theatre_hall=cls.hall, show_time=timezone.now()
+            play=cls.play, theatre_hall=cls.hall, show_time=timezone.now() + timedelta(days=1)
         )
         cls.visitor = get_user_model().objects.create_user(username="visitor")
         cls.other_visitor = get_user_model().objects.create_user(username="other")
@@ -103,6 +105,36 @@ class TheatreAPITests(APITestCase):
 
         self.assertFalse(Reservation.objects.exists())
         self.assertFalse(Ticket.objects.exists())
+
+    def test_past_performance_cannot_be_booked(self):
+        past = Performance.objects.create(
+            play=self.play,
+            theatre_hall=self.hall,
+            show_time=timezone.now() - timedelta(minutes=1),
+        )
+        self.client.force_authenticate(self.visitor)
+
+        response = self.reserve({"performance": past.pk, "row": 1, "seat": 1})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn("performance", response.data["tickets"][0])
+        self.assertFalse(Reservation.objects.exists())
+        self.assertFalse(Ticket.objects.exists())
+
+    def test_one_past_ticket_rejects_the_whole_reservation(self):
+        past = Performance.objects.create(
+            play=self.play,
+            theatre_hall=self.hall,
+            show_time=timezone.now() - timedelta(days=1),
+        )
+        self.client.force_authenticate(self.visitor)
+
+        response = self.reserve(
+            self.ticket(1, 1), {"performance": past.pk, "row": 1, "seat": 2}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertFalse(Reservation.objects.exists())
 
     def test_occupied_seat_rolls_back_the_whole_reservation(self):
         reservation = Reservation.objects.create(user=self.other_visitor)

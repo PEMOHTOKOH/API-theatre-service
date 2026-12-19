@@ -3,8 +3,8 @@ from rest_framework import mixins, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Actor, Genre, Performance, Play, Reservation, TheatreHall
-from .serializers import (
+from theatre.models import Actor, Genre, Performance, Play, Reservation, TheatreHall
+from theatre.serializers import (
     ActorSerializer,
     GenreSerializer,
     PerformanceSeatsSerializer,
@@ -80,7 +80,9 @@ class ReservationViewSet(
         ),
         responses={
             201: ReservationSerializer,
-            400: OpenApiResponse(description="Invalid, duplicate, or occupied seat."),
+            400: OpenApiResponse(
+                description="Invalid, duplicate, or occupied seat, or a performance that has already taken place."
+            ),
             403: OpenApiResponse(description="Sign-in required or CSRF validation failed."),
         },
         examples=[
