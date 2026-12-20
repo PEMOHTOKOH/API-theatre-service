@@ -38,9 +38,9 @@ class TheatreHall(models.Model):
 
 
 class Performance(models.Model):
-    play = models.ForeignKey(Play, on_delete=models.CASCADE, related_name="performances")
+    play = models.ForeignKey(Play, on_delete=models.PROTECT, related_name="performances")
     theatre_hall = models.ForeignKey(
-        TheatreHall, on_delete=models.CASCADE, related_name="performances"
+        TheatreHall, on_delete=models.PROTECT, related_name="performances"
     )
     show_time = models.DateTimeField()
 
@@ -53,6 +53,9 @@ class Reservation(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reservations"
     )
+
+    def __str__(self):
+        return f"{self.user} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
 class Ticket(models.Model):
@@ -72,3 +75,6 @@ class Ticket(models.Model):
                 name="unique_ticket_seat_per_performance",
             ),
         ]
+
+    def __str__(self):
+        return f"{self.performance}: row {self.row}, seat {self.seat}"

@@ -1,10 +1,12 @@
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework import mixins, permissions, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .models import Actor, Genre, Performance, Play, Reservation, TheatreHall
-from .serializers import (
+from theatre.models import Actor, Genre, Performance, Play, Reservation, TheatreHall
+from theatre.serializers import (
     ActorSerializer,
     GenreSerializer,
     PerformanceSeatsSerializer,
@@ -67,6 +69,7 @@ class ReservationViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     permission_classes = (permissions.IsAuthenticated,)
@@ -79,7 +82,12 @@ class ReservationViewSet(
         ),
         responses={
             201: ReservationSerializer,
-            400: OpenApiResponse(description="Invalid, duplicate, or occupied seat."),
+            400: OpenApiResponse(
+                description=(
+                    "Invalid, duplicate, or occupied seat, "
+                    "or a performance that has already taken place."
+                )
+            ),
             403: OpenApiResponse(description="Sign-in required or CSRF validation failed."),
         },
         examples=[
@@ -105,5 +113,29 @@ class ReservationViewSet(
             .order_by("-created_at", "-pk")
         )
 
+    @extend_schema(
+        description=(
+            "Cancel your reservation and release all of its seats. "
+            "Reservations for performances that have already started cannot be cancelled."
+        ),
+        responses={
+            204: OpenApiResponse(description="Reservation cancelled."),
+            400: OpenApiResponse(
+                description="The reservation includes a performance that has already started."
+            ),
+            403: OpenApiResponse(description="Sign-in required or CSRF validation failed."),
+            404: OpenApiResponse(description="Reservation not found for the signed-in visitor."),
+        },
+    )
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_destroy(self, instance):
+        if instance.tickets.filter(performance__show_time__lte=timezone.now()).exists():
+            raise ValidationError(
+                "Reservations for performances that have already started cannot be cancelled."
+            )
+        instance.delete()
