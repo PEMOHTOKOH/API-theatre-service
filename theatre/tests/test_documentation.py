@@ -22,9 +22,10 @@ class DocumentationTests(APISimpleTestCase):
         paths = schema["paths"]
         seats = paths["/api/theatre/performances/{id}/seats/"]["get"]
         self.assertIn("200", seats["responses"])
-        self.assertIn("booked_seats", schema["components"]["schemas"]["PerformanceSeats"]["properties"])
+        components = schema["components"]["schemas"]
+        self.assertIn("booked_seats", components["PerformanceSeats"]["properties"])
         booking = paths["/api/theatre/reservations/"]["post"]
-        self.assertIn("tickets", schema["components"]["schemas"]["ReservationRequest"]["properties"])
+        self.assertIn("tickets", components["ReservationRequest"]["properties"])
         self.assertIn("application/json", booking["requestBody"]["content"])
         self.assertIn("400", booking["responses"])
         self.assertTrue(booking["security"])

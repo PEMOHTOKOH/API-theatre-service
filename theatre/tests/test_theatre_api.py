@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db.models import ProtectedError
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -48,7 +49,8 @@ class TheatreAPITests(APITestCase):
                 )
                 self.assertEqual(listing.status_code, status.HTTP_200_OK)
                 self.assertEqual(detail.status_code, status.HTTP_200_OK)
-                self.assertEqual(listing.data, [detail.data])
+                self.assertEqual(listing.data["count"], 1)
+                self.assertEqual(listing.data["results"], [detail.data])
                 self.assertEqual(detail.data[field], value)
 
         play = self.client.get(reverse("theatre:play-detail", args=[self.play.pk]))
@@ -159,7 +161,7 @@ class TheatreAPITests(APITestCase):
         denied = self.client.get(reverse("theatre:reservation-detail", args=[other.pk]))
 
         self.assertEqual(listing.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in listing.data], [own.pk])
+        self.assertEqual([item["id"] for item in listing.data["results"]], [own.pk])
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
 
@@ -180,3 +182,52 @@ class TheatreAPITests(APITestCase):
 
         self.client.force_authenticate(self.other_visitor)
         self.assertEqual(self.reserve(self.ticket(1, 2)).status_code, status.HTTP_201_CREATED)
+
+    def test_reservation_for_past_performance_cannot_be_cancelled(self):
+        past = Performance.objects.create(
+            play=self.play,
+            theatre_hall=self.hall,
+            show_time=timezone.now() - timedelta(days=1),
+        )
+        reservation = Reservation.objects.create(user=self.visitor)
+        Ticket.objects.create(reservation=reservation, performance=past, row=1, seat=1)
+        self.client.force_authenticate(self.visitor)
+
+        response = self.client.delete(
+            reverse("theatre:reservation-detail", args=[reservation.pk])
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Reservation.objects.filter(pk=reservation.pk).exists())
+        self.assertTrue(Ticket.objects.filter(reservation=reservation).exists())
+
+    def test_list_endpoints_are_paginated(self):
+        for number in range(25):
+            Genre.objects.create(name=f"Genre {number:02d}")
+
+        first = self.client.get(reverse("theatre:genre-list"))
+        second = self.client.get(reverse("theatre:genre-list"), {"page": 2})
+
+        self.assertEqual(first.data["count"], 26)
+        self.assertEqual(len(first.data["results"]), 20)
+        self.assertIsNotNone(first.data["next"])
+        self.assertEqual(len(second.data["results"]), 6)
+
+    def test_hall_and_play_with_performances_cannot_be_deleted(self):
+        reservation = Reservation.objects.create(user=self.visitor)
+        Ticket.objects.create(
+            reservation=reservation, performance=self.performance, row=1, seat=1
+        )
+        for instance in (self.hall, self.play):
+            with self.subTest(instance=instance):
+                with self.assertRaises(ProtectedError):
+                    instance.delete()
+        self.assertTrue(Ticket.objects.filter(reservation=reservation).exists())
+
+    def test_reservation_and_ticket_have_readable_names(self):
+        reservation = Reservation.objects.create(user=self.visitor)
+        ticket = Ticket.objects.create(
+            reservation=reservation, performance=self.performance, row=2, seat=3
+        )
+        self.assertTrue(str(reservation).startswith("visitor ("))
+        self.assertEqual(str(ticket), f"{self.performance}: row 2, seat 3")

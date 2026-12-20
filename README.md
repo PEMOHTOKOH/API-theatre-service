@@ -9,7 +9,8 @@ A Django REST Framework API for browsing theatre performances, choosing seats, a
 - Reserve several seats in one request. An invalid or occupied seat causes the
   whole request to fail.
 - View and cancel your own reservations. Cancellation releases the seats for
-  another visitor.
+  another visitor; reservations for shows that have started cannot be cancelled.
+- List endpoints are paginated (20 items per page, use `?page=N`).
 - Manage the theatre catalogue and local accounts in Django admin.
 
 ## Run locally
